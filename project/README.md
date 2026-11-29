@@ -175,6 +175,11 @@ kubectl describe pod -l app=guestbook | tail -n 15
 kubectl apply -f guestbook/k8s/deployment.yaml
 ```
 
+### 실제 minikube 실행 화면 캡처 (`NodePort 30090`)
+- 파란 테마(`#2563eb`), `APP_TITLE`("이재원(202208175)의 DevOps 방명록"), `저장소: Redis`, `Pod/Host`, `Project CI/CD` 배지 및 방명록 등록(`minikube NodePort 30090 실배포 확인!`)까지 실제 클러스터에서 검증했습니다.
+
+![minikube NodePort 30090 방명록 실배포 화면](images/guestbook-k8s-30090.png)
+
 ---
 
 ## 7. 트러블슈팅 기록 (실패담 3가지)

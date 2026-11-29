@@ -107,8 +107,8 @@ kubectl port-forward deployment/guestbook 8080:5000
 
 | 기록할 항목 | 확인한 내용 |
 | :--- | :--- |
-| `kubectl get nodes` 결과 | `minikube` 환경을 기준으로 `minikube start --driver=docker` 후 노드가 `Ready` (`control-plane`) 상태인지 확인하는 절차를 정리했다. *(실습 PC의 minikube 환경에서 실행 후 캡처 추가 예정)* |
+| `kubectl get nodes` 결과 | WSL2(`D:\WSL\Ubuntu-24.04`)에서 `minikube start --driver=docker` 실행 후 `minikube   Ready   control-plane   v1.37.0` 상태를 직접 확인했다. |
 | Pod 삭제 후 자가 치유 (`get pods -w`) | `kubectl create deployment`로 생성한 Pod를 `kubectl delete pod`로 삭제하면 `Terminating` 직후 ReplicaSet이 새 Pod를 `Pending → Running`으로 생성한다. 기존 Pod가 부활하는 것이 아니라 새 Pod가 생성되므로 내부 임시 데이터는 사라진다. |
-| 방명록 Kubernetes 화면 (`Pod/Host`) | `ghcr.io/jaewonlee02/guestbook:v1`을 Deployment로 배포하고 `kubectl port-forward deployment/guestbook 8080:5000`으로 접속하면 `저장소: Memory`와 `Pod/Host: guestbook-...` 배지가 표시된다. |
+| 방명록 Kubernetes 화면 (`Pod/Host`) | `ghcr.io/jaewonlee02/guestbook:e06edcd`를 Deployment(`replicas: 3`)로 배포하고 `NodePort 30090`으로 접속하면 `저장소: Redis`, `Pod/Host: guestbook-85b5cc76bb-zw7ls`, `Project CI/CD` 배지가 표시된다. ([실행 화면 캡처](../project/images/guestbook-k8s-30090.png)) |
 | 선언형 한 줄 설명 | "어떻게 하나씩 실행할지 명령하는 대신, 최종적으로 유지되어야 할 목표 상태를 선언해 두면 시스템이 현재 상태와 비교해 자동으로 맞추는 방식이다." (예: 에어컨 희망 온도 26도 설정) |
-| 막혔던 점과 해결 방법 | 10주차 이후부터 YAML 선언형 파일([guestbook/k8s](../guestbook/k8s/))로 이관해 관리했고, 현재 작업 PC에는 WSL/minikube가 없어 실제 클러스터 스크린샷은 실습 PC에서 보완할 예정이다. |
+| 막혔던 점과 해결 방법 | 10주차 이후부터 YAML 선언형 파일([guestbook/k8s](../guestbook/k8s/))로 이관해 관리했고, 현재 PC에서 WSL2 `Ubuntu-24.04` + Docker Engine + `minikube`를 복구해 실제 클러스터 기동 및 접속 화면 캡처를 완료했다. |

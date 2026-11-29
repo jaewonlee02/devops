@@ -94,8 +94,7 @@ kubectl rollout undo deployment/guestbook
 | 기록할 항목 | 확인한 내용 |
 | :--- | :--- |
 | `deployment.yaml`과 `service.yaml` 작성 | [deployment.yaml](../guestbook/k8s/deployment.yaml)과 [service.yaml](../guestbook/k8s/service.yaml)에 작성해 Git으로 관리하고 있다. |
-| `replicas=5` 확장 및 `kubectl get pods` | `kubectl scale deployment guestbook --replicas=5` 실행 시 `guestbook-<hash>-...` Pod 5개가 생성된다. *(실습 PC의 minikube에서 실행 캡처 보완 예정)* |
-| Service 로드밸런싱 hostname 확인 | `busybox`로 `http://guestbook/healthz`를 연속 조회하거나 `minikube service guestbook` 새로고침 시 서로 다른 Pod hostname으로 요청이 분산된다. |
+| `replicas=3` 배포 및 NodePort 분산 확인 | `minikube`(`192.168.49.2:30090`)로 `/healthz`를 9회 연속 조회해 `guestbook-85b5cc76bb-tcwmm`, `guestbook-85b5cc76bb-zw7ls`, `guestbook-85b5cc76bb-4pdx8` 3개 Pod로 요청이 분산되는 것을 직접 확인했다. |
 | Pod 강제 삭제 후 자동 복구 | `kubectl delete pod <pod명>` 실행 시 ReplicaSet이 설정된 `replicas` 수를 맞추기 위해 즉시 새 Pod를 생성한다. |
 | `v1 → v2` 롤링 업데이트와 `rollout history` / 롤백 | `kubectl set image`로 새 ReplicaSet 전환을 확인하고, `kubectl rollout history deployment/guestbook` 확인 후 `kubectl rollout undo deployment/guestbook`으로 이전 리비전 복구 절차를 정리했다. |
 | 메모리 모드 한계 체감 | Redis를 붙이기 전 메모리 모드에서는 Service가 Pod 2개로 요청을 분산할 때 각 Pod의 메모리가 달라 작성한 글이 보였다 안 보였다 하는 문제가 발생하며, 이는 11주차 Redis 연동으로 해결했다. |

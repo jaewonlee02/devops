@@ -96,6 +96,6 @@ kubectl logs <pod이름> --previous
 | 기록할 항목 | 확인한 내용 |
 | :--- | :--- |
 | Secret `base64 -d`와 안전하지 않은 이유 | Secret은 암호화가 아니라 `base64` 인코딩만 적용되어 `kubectl get secret ... \| base64 -d`로 누구나 원문을 볼 수 있다. 기존 `main` 브랜치에 커밋되어 있던 `guestbook/k8s/secret.yaml`은 `git rm --cached`로 추적에서 제외하고 [.gitignore](../.gitignore)에 등록했으며, 저장소에는 `CHANGE_ME`를 넣은 [secret.yaml.example](../guestbook/k8s/secret.yaml.example)만 남겼다. |
-| ConfigMap 변경으로 제목/색 변경 | [configmap.yaml](../guestbook/k8s/configmap.yaml)에서 `APP_TITLE`을 `"이재원(202208175)의 DevOps 방명록"`으로, `THEME_COLOR`를 `"#2563eb"`로 변경했다. *(minikube 적용 후 `rollout restart` 화면 캡처 추가 예정)* |
-| readiness 실패(`0/1`)와 liveness 실패(`RESTARTS` 증가) | `redis` scale 0 시 `/readyz`가 `503`을 반환해 `READY 0/1`이 되며, `livenessProbe` 경로를 `/devops`로 패치 시 `404`로 인해 `RESTARTS`가 증가하고 `kubectl apply -f guestbook/k8s/deployment.yaml`로 복구됨을 정리했다. |
+| ConfigMap 변경으로 제목/색 변경 | [configmap.yaml](../guestbook/k8s/configmap.yaml)에서 `APP_TITLE`을 `"이재원(202208175)의 DevOps 방명록"`으로, `THEME_COLOR`를 `"#2563eb"`로 변경해 minikube `NodePort 30090`에서 파란 테마 화면을 직접 확인했다. ([화면 캡처](images/guestbook-configmap.png)) |
+| readiness 실패(`0/1`)와 liveness 실패(`RESTARTS` 증가) | `kubectl scale deployment redis --replicas=0` 실행 시 `guestbook` Pod가 `0/1 Running`으로 전환되고 `replicas=1` 복구 시 `1/1 Running`으로 돌아오는 것을 확인했다. 또한 `livenessProbe` 경로를 `/devops`로 패치하자 `RESTARTS`가 `1`로 증가(`0/1 Terminating` 포함)했고, `kubectl apply -f guestbook/k8s/deployment.yaml`로 `/healthz` 복구 후 `1/1 Running (RESTARTS 0)`로 정상화되었다. |
 | 트러블슈팅 3단 루틴 | `1. kubectl get pods`로 이상 Pod와 상태(`READY`, `RESTARTS`)를 찾고 → `2. kubectl describe pod` 하단 `Events`에서 인프라/설정/Probe 오류를 확인하며 → `3. kubectl logs (--previous)`로 앱 내부 예외를 확인한다. |

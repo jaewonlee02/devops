@@ -57,7 +57,7 @@
 | 실패/복구 경험 (실제 저장소 기준) | 확인 및 조치 내용 |
 | :--- | :--- |
 | `app.py` 문법 오류 및 `test_app.py` 누락 | 기존 `main`의 `guestbook/app.py` 끝에 `def broken(:`가 남아 있었고, `test_app.py`의 `import`/`class GuestbookTest` 선언부가 빠져 있었다. 두 파일을 정상 복구하고 `build.yml`을 추가해 해결했다. |
-| `devops-private` 첫 Actions 실행 (`#46254757562`) | `ruff` 린트, `unittest`, `linux/amd64,linux/arm64` 빌드까지 모두 통과했으나 마지막 푸시 단계에서 `denied: permission_denied: write_package`가 발생했다. 교안 안내대로 GitHub Packages의 `guestbook` 패키지 설정(`Manage Actions access`)에서 해당 저장소에 `Write` 권한을 추가해야 푸시가 완료된다. |
+| `devops-private` Actions 실행 (`#46254757562`) | 첫 실행에서는 `ruff` 린트, `unittest`, `linux/amd64,linux/arm64` 빌드까지 모두 통과했으나 마지막 푸시 단계에서 `denied: permission_denied: write_package`가 발생했다. 교안 안내대로 GitHub Packages의 `guestbook` 패키지 설정(`Manage Actions access`)에서 해당 저장소에 `Write` 권한을 추가한 뒤 재실행하여 `ghcr.io/jaewonlee02/guestbook:e06edcd` 푸시까지 초록 표시로 통과했다. |
 
 CI 자체는 검사를 실행할 뿐 머지를 막지 않으므로, GitHub 저장소 `Settings → Rulesets`(또는 Classic branch protection)에서 `main` 브랜치에 **Require a pull request before merging**과 **Require status checks to pass (`build`)**를 설정해야 깨진 코드의 머지를 차단할 수 있다.
 
@@ -66,6 +66,6 @@ CI 자체는 검사를 실행할 뿐 머지를 막지 않으므로, GitHub 저�
 | 기록할 항목 | 확인한 내용 |
 | :--- | :--- |
 | `test_app.py`와 `.github/workflows/build.yml` 작성 | [test_app.py](../guestbook/tests/test_app.py)와 [build.yml](../.github/workflows/build.yml)을 저장소에 반영했고, `devops-private` 푸시 시 워크플로가 자동 실행되어 `ruff` 린트, `unittest`, 멀티 아키텍처 빌드 단계 통과를 확인했다. |
-| GHCR `Manage Actions access` 및 이미지 확인 | 첫 실행에서 `write_package` 권한 오류가 확인되어 패키지 설정에서 저장소 `Write` 권한 연결 후 재실행을 진행하도록 정리했다. |
+| GHCR `Manage Actions access` 및 이미지 확인 | 첫 실행에서 `write_package` 권한 오류가 확인되어 패키지 설정에서 저장소(`devops-private`, `devops`)에 `Write` 권한을 연결한 뒤 재실행하여 `ghcr.io/jaewonlee02/guestbook:e06edcd` 및 `:latest` 게시를 확인했다. |
 | `main` 브랜치 보호 규칙 설정 | `Rulesets`에서 `Require a pull request before merging`과 `Require status checks to pass (build)` 적용 절차를 정리했다. *(GitHub 웹 설정에서 최종 활성화 확인 필요)* |
 | 머지 후 `main`에 `week12` 태그 부여 | 브랜치 보호 환경에서는 보고서 추가도 PR → 검사 통과 → Squash Merge 순으로 진행하며, 스쿼시 머지 시 새 커밋이 생성되므로 반드시 머지가 끝난 `main`에 `week12` 태그를 단다. |

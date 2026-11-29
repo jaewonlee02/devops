@@ -182,7 +182,7 @@ kubectl apply -f guestbook/k8s/deployment.yaml
 
 ---
 
-## 7. 트러블슈팅 기록 (실패담 3가지)
+## 7. 트러블슈팅 기록 (실패담 4가지)
 
 ### 실패담 1: 기본 브랜치가 `hi`로 설정되어 `hi`/`main` 작업 분리 및 PR 미머지 꼬임
 - **증상**: 9~13주차에 생성한 PR(#4~#10)이 `main`이 아닌 `hi` 브랜치를 대상으로 열려 머지되지 않았고, 저장소 첫 화면에서도 2~7주차 자료까지만 보였습니다.
@@ -205,6 +205,13 @@ kubectl apply -f guestbook/k8s/deployment.yaml
 - **조치**: `git rm --cached guestbook/k8s/secret.yaml`로 Git 추적에서 빼고 `.gitignore` 등록 및 `secret.yaml.example`(`CHANGE_ME`)을 추가했습니다. 클러스터는 `kubectl scale deployment redis --replicas=1`과 `kubectl apply -f guestbook/k8s/deployment.yaml`로 `/healthz` 선언형 상태로 원복했습니다.
 - **배운 점**: Kubernetes `Secret`의 `base64`는 암호화가 아니므로 `.gitignore`를 파일 생성 전부터 챙겨야 하며, `readinessProbe`(트래픽 차단)와 `livenessProbe`(재시작)의 역할 차이를 장애 실험으로 명확히 구분할 수 있게 되었습니다.
 
+### 실패담 4: `ConfigMap` YAML 따옴표 실수 및 변경 후 Pod 미반영 (`rollout restart`)
+- **증상**: `configmap.yaml`에서 `APP_TITLE`과 `THEME_COLOR`를 수정해 `kubectl apply` 했는데도 웹 화면 제목·색상이 바뀌지 않거나, 색상(`#2563eb`)·포트(`6379`) 값에 따옴표를 빠뜨렸을 때 `expected "string"` 오류 및 빈 값 문제가 발생했습니다.
+- **확인**: `kubectl exec deploy/guestbook -- printenv APP_TITLE THEME_COLOR`로 확인한 결과, ConfigMap 오브젝트는 바뀌었더라도 이미 실행 중인 Pod 내부 환경변수는 이전 값을 유지하고 있었습니다.
+- **원인**: YAML에서는 `#` 뒤가 주석 처리되고 숫자는 정수형으로 해석되어 문자열 따옴표(`"..."`)가 필수이며, 환경변수는 컨테이너가 시작할 때 한 번만 주입되므로 실행 중 자동으로 갱신되지 않기 때문입니다.
+- **조치**: `configmap.yaml`의 `"#2563eb"`, `"6379"` 값을 문자열 따옴표로 감싸 적용하고, `kubectl rollout restart deployment guestbook`을 실행해 Pod를 순차 교체한 뒤 브라우저에서 파란 테마와 새 제목이 반영된 것을 확인했습니다.
+- **배운 점**: YAML 타입·주석 규칙(`"..."`)과 함께, 선언형 설정(`ConfigMap`)을 바꾼 뒤에는 `rollout restart` 및 `printenv`로 실제 Pod 내부 반영까지 확인하는 습관이 중요하다는 것을 배웠습니다.
+
 ---
 
 ## 8. 도구별 사용 소감 & 다시 프로젝트를 한다면 먼저 할 일
@@ -225,7 +232,7 @@ kubectl apply -f guestbook/k8s/deployment.yaml
 ## 9. 3분 발표 대본 요약 (결과 30초 + 실패·느낀 점 2분 + 마무리 30초)
 
 1. **[결과 보여주기 - 30초]** 안녕하세요, 202208175 이재원입니다. 6주차 Flask + Redis 방명록 앱을 Docker, Kubernetes, GitHub Actions, Argo CD 구조로 완성했습니다. 기본값 그대로 쓰지 않고 `ConfigMap`으로 제목(`이재원(202208175)의 DevOps 방명록`)과 파란 테마(`#2563eb`), `replicas: 3`, `NodePort: 30090`, `Project CI/CD` 배지를 적용해 minikube에서 실제 동작과 3개 Pod 분산까지 확인했습니다.
-2. **[실패 극복 경험 - 1분 30초]** 가장 크게 배운 실패 경험은 세 가지입니다. 첫째, 2주차에 `hi` 브랜치에서 저장소를 만들어 `hi`와 `main`이 갈라지고 PR들이 미머지 상태가 되었는데, `git branch -a`와 PR diff 확인으로 위험한 삭제 PR(`ops/revert-scale`)을 걸러내며 `main`으로 통합했습니다. 둘째, GitHub Actions(`#46254757562`)에서 빌드는 통과하고 마지막 푸시만 막힌 `denied: permission_denied: write_package` 오류를 `Manage Actions access`에서 `Write` 권한을 연결해 `:e06edcd` 이미지 푸시까지 해결했습니다. 셋째, `secret.yaml` 노출을 `git rm --cached`와 `.gitignore`로 차단했고, minikube에서 `redis` 0개(`0/1 Running`)와 `livenessProbe` `/devops` 오타 패치(`RESTARTS 1`) 실험을 거쳐 `apply` 복구까지 직접 확인했습니다.
+2. **[실패 극복 경험 - 1분 30초]** 가장 크게 배운 실패 경험은 네 가지입니다. 첫째, 2주차에 `hi` 브랜치에서 저장소를 만들어 `hi`와 `main`이 갈라지고 PR들이 미머지 상태가 되었는데, `git branch -a`와 PR diff 확인으로 위험한 삭제 PR(`ops/revert-scale`)을 걸러내며 `main`으로 통합했습니다. 둘째, GitHub Actions(`#46254757562`)에서 빌드는 통과하고 마지막 푸시만 막힌 `denied: permission_denied: write_package` 오류를 `Manage Actions access`에서 `Write` 권한을 연결해 `:e06edcd` 이미지 푸시까지 해결했습니다. 셋째, `secret.yaml` 노출을 `git rm --cached`와 `.gitignore`로 차단했고, minikube에서 `redis` 0개(`0/1 Running`)와 `livenessProbe` `/devops` 오타 패치(`RESTARTS 1`) 실험을 거쳐 `apply` 복구까지 직접 확인했습니다. 넷째, `ConfigMap`에서 `#2563eb`·`"6379"` YAML 따옴표 누락과 수정 후 `rollout restart` 미실행으로 새 설정이 안 뜨는 문제를 확인하고 반영했습니다.
 3. **[느낀 점 & 마무리 - 1분]** 명령어를 외우는 것보다 "왜 설정을 이미지에서 분리하는지, 왜 PR과 자동 검사가 필요한지"를 장애와 복구를 통해 배웠습니다. 다시 시작한다면 첫날 기본 브랜치·`.gitignore`·브랜치 보호부터 먼저 설정하겠습니다. 감사합니다.
 
 ---

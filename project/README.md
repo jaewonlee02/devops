@@ -191,12 +191,12 @@ kubectl apply -f guestbook/k8s/deployment.yaml
 - **조치**: 로컬 `main` 브랜치로 `origin/hi`를 병합해 2~7주차 과제물과 주석 달린 `Dockerfile`·커스텀 `index.html`을 10~13주차 K8s/CI 설정과 하나로 통합했습니다. 또한 `guestbook/` 17개 파일을 삭제하는 커밋이 들어 있던 `ops/revert-scale` 브랜치는 머지하지 않도록 제외했습니다.
 - **배운 점**: 저장소 초기 기본 브랜치 설정이 이후 모든 PR과 협업 흐름을 좌우한다는 점을 배웠고, PR을 머지하기 전에 변경 파일(`diff`)을 반드시 확인해야 대량 삭제 사고를 막을 수 있음을 체감했습니다.
 
-### 실패담 2: `app.py` 문법 오류 잔존, 테스트 누락 및 GHCR `write_package` 권한 오류
-- **증상**: (1) 12주차 실습 이후 `guestbook/app.py`가 파이썬 문법 오류로 실행되지 않고 `test_app.py`도 `unittest`로 실행할 수 없었습니다. (2) 복구 후 GitHub Actions(`#46254757562`) 실행 시 린트·테스트·빌드는 통과했지만 마지막 푸시 단계에서 `denied: permission_denied: write_package` 오류로 실패했습니다.
-- **확인**: `tail -n 5 guestbook/app.py`로 파일 끝에 남은 `def broken(:`를 확인하고 `test_app.py` 선언부 누락을 확인했으며, Actions 실패 원인은 `gh run view --log-failed`로 패키지 쓰기 권한 거부 로그를 확인했습니다.
-- **원인**: 12주차 실패 실험 커밋을 되돌리지 않은 채 작업을 이어갔고, 6주차에 CLI로 만든 `ghcr.io/jaewonlee02/guestbook` 패키지에 Actions 쓰기 권한이 연결되어 있지 않았습니다.
-- **조치**: `def broken(:` 제거 및 `GuestbookTest` 전체 코드 복구 후, GitHub Packages `guestbook` 설정(`Manage Actions access`)에서 저장소에 `Role: Write`를 추가하고 워크플로를 재실행해 `ghcr.io/jaewonlee02/guestbook:e06edcd` 푸시에 성공했습니다.
-- **배운 점**: 문법 검사(`ruff`)와 단위 테스트(`unittest`)가 왜 빌드 앞에 있어야 하는지 이해했고, 파이프라인 권한(`GITHUB_TOKEN`과 패키지 ACL)까지 함께 연결되어야 CI 게시가 완성된다는 것을 배웠습니다.
+### 실패담 2: GHCR `write_package` 권한 거부로 이미지 푸시 실패
+- **증상**: GitHub Actions(`#46254757562`) 실행 시 린트(`ruff`)·단위 테스트(`unittest`)·멀티 아키텍처 빌드까지 모두 통과했지만, 마지막 GHCR 푸시 단계에서만 `403` 오류로 실패했습니다.
+- **확인**: `gh run view --log-failed`로 실패 로그를 조회해 `failed to push ghcr.io/jaewonlee02/guestbook:latest: denied: permission_denied: write_package` 메시지를 확인했습니다.
+- **원인**: 6주차에 CLI(`docker push`)로 먼저 만들어 둔 `ghcr.io/jaewonlee02/guestbook` 패키지에 현재 저장소의 Actions 쓰기(`Write`) 권한이 연결되어 있지 않았습니다.
+- **조치**: GitHub Packages `guestbook` 설정(`Manage Actions access`)에서 저장소를 추가하고 Role을 `Read`에서 **`Write`**로 변경한 뒤, 워크플로(`#46254757562`)를 재실행해 `ghcr.io/jaewonlee02/guestbook:e06edcd`와 `:latest` 푸시에 성공했습니다.
+- **배운 점**: 워크플로 YAML(`permissions: packages: write`)만 설정해서는 부족하며, 기존 패키지 쪽 저장소 접근 권한(ACL)까지 맞물려야 자동 배포가 완성된다는 점을 배웠습니다.
 
 ### 실패담 3: `secret.yaml` Git 추적 노출 및 K8s Probe 장애·복구 실험
 - **증상**: (1) Redis 비밀번호(`devops1234`)가 평문 `stringData`로 작성된 `guestbook/k8s/secret.yaml`이 저장소에 커밋되어 있었습니다. (2) minikube에서 `redis`를 0개로 줄이자 `guestbook` Pod가 `0/1 Running`이 되었고, `livenessProbe` 경로를 `/devops`로 패치하자 `RESTARTS`가 `1`로 증가하며 컨테이너가 재시작되었습니다.
@@ -225,7 +225,7 @@ kubectl apply -f guestbook/k8s/deployment.yaml
 ## 9. 3분 발표 대본 요약 (결과 30초 + 실패·느낀 점 2분 + 마무리 30초)
 
 1. **[결과 보여주기 - 30초]** 안녕하세요, 202208175 이재원입니다. 6주차 Flask + Redis 방명록 앱을 Docker, Kubernetes, GitHub Actions, Argo CD 구조로 완성했습니다. 기본값 그대로 쓰지 않고 `ConfigMap`으로 제목(`이재원(202208175)의 DevOps 방명록`)과 파란 테마(`#2563eb`), `replicas: 3`, `NodePort: 30090`, `Project CI/CD` 배지를 적용해 minikube에서 실제 동작과 3개 Pod 분산까지 확인했습니다.
-2. **[실패 극복 경험 - 1분 30초]** 가장 크게 배운 실패 경험은 세 가지입니다. 첫째, 2주차에 `hi` 브랜치에서 저장소를 만들어 `hi`와 `main`이 갈라지고 PR들이 미머지 상태가 되었는데, `git branch -a`와 PR diff 확인으로 위험한 삭제 PR(`ops/revert-scale`)을 걸러내며 `main`으로 통합했습니다. 둘째, `app.py`의 `def broken(:` 문법 오류 잔존과 GHCR `write_package` 권한 오류(`#46254757562`)를 `Manage Actions access`에서 `Write` 권한을 연결해 `:e06edcd` 이미지 푸시까지 해결했습니다. 셋째, `secret.yaml` 노출을 `git rm --cached`와 `.gitignore`로 차단했고, minikube에서 `redis` 0개(`0/1 Running`)와 `livenessProbe` `/devops` 오타 패치(`RESTARTS 1`) 실험을 거쳐 `apply` 복구까지 직접 확인했습니다.
+2. **[실패 극복 경험 - 1분 30초]** 가장 크게 배운 실패 경험은 세 가지입니다. 첫째, 2주차에 `hi` 브랜치에서 저장소를 만들어 `hi`와 `main`이 갈라지고 PR들이 미머지 상태가 되었는데, `git branch -a`와 PR diff 확인으로 위험한 삭제 PR(`ops/revert-scale`)을 걸러내며 `main`으로 통합했습니다. 둘째, GitHub Actions(`#46254757562`)에서 빌드는 통과하고 마지막 푸시만 막힌 `denied: permission_denied: write_package` 오류를 `Manage Actions access`에서 `Write` 권한을 연결해 `:e06edcd` 이미지 푸시까지 해결했습니다. 셋째, `secret.yaml` 노출을 `git rm --cached`와 `.gitignore`로 차단했고, minikube에서 `redis` 0개(`0/1 Running`)와 `livenessProbe` `/devops` 오타 패치(`RESTARTS 1`) 실험을 거쳐 `apply` 복구까지 직접 확인했습니다.
 3. **[느낀 점 & 마무리 - 1분]** 명령어를 외우는 것보다 "왜 설정을 이미지에서 분리하는지, 왜 PR과 자동 검사가 필요한지"를 장애와 복구를 통해 배웠습니다. 다시 시작한다면 첫날 기본 브랜치·`.gitignore`·브랜치 보호부터 먼저 설정하겠습니다. 감사합니다.
 
 ---

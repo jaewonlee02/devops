@@ -1,7 +1,7 @@
 week04/backups/
 week04/restore-check/
-week04/backups/
-week04/restore-check/
 *.Zone.Identifier
+
+# 로컬 환경변수 및 k8s 시크릿
 .env
-.env
+guestbook/k8s/secret.yaml

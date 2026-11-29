@@ -189,21 +189,21 @@ kubectl apply -f guestbook/k8s/deployment.yaml
 - **확인**: `git branch -a`, `git log --oneline --graph --all`, GitHub PR 목록 조회를 통해 `hi`와 `main` 두 갈래로 커밋이 나뉜 사실을 확인했습니다.
 - **원인**: 2주차 브랜치 실습 당시 `hi` 브랜치에 머문 상태에서 `gh repo create`를 실행해 GitHub 기본 브랜치가 `main` 대신 `hi`로 고정되었고, 이후 10~13주차 작업은 `main` 기반으로 진행되면서 브랜치가 갈라졌습니다.
 - **조치**: 로컬 `main` 브랜치로 `origin/hi`를 병합해 2~7주차 과제물과 주석 달린 `Dockerfile`·커스텀 `index.html`을 10~13주차 K8s/CI 설정과 하나로 통합했습니다. 또한 `guestbook/` 17개 파일을 삭제하는 커밋이 들어 있던 `ops/revert-scale` 브랜치는 머지하지 않도록 제외했습니다.
-- **결과**: 단일 `main` 브랜치 안에 2주차부터 14주차 프로젝트까지 모든 산출물이 일관되게 통합되었습니다.
+- **배운 점**: 저장소 초기 기본 브랜치 설정이 이후 모든 PR과 협업 흐름을 좌우한다는 점을 배웠고, PR을 머지하기 전에 변경 파일(`diff`)을 반드시 확인해야 대량 삭제 사고를 막을 수 있음을 체감했습니다.
 
-### 실패담 2: `app.py` 문법 오류 잔존 및 `test_app.py` 선언부 누락으로 CI 실패 위험
-- **증상**: 12주차 실습 이후 `guestbook/app.py`가 파이썬 문법 오류로 실행되지 않고, `guestbook/tests/test_app.py` 역시 `unittest`로 실행할 수 없는 상태였습니다.
-- **확인**: `tail -n 5 guestbook/app.py`로 파일 끝에 `def broken(:`가 남아 있는 것을 확인했고, `cat guestbook/tests/test_app.py`에서 `import unittest`, `import app as guestbook`, `class GuestbookTest(unittest.TestCase):`, `setUp()` 코드가 빠진 것을 확인했습니다.
-- **원인**: 12주차 "빨간X → 초록✓" 실패 실험에서 넣었던 문법 오류 커밋을 되돌리지 않은 채 다음 작업을 진행했고, 테스트 파일 작성 시 함수 두 개만 복사해 저장했으며 `.github/workflows/build.yml`도 아직 커밋되지 않아 자동 검증이 돌지 못했습니다.
-- **조치**: `guestbook/app.py` 끝의 `def broken(:` 줄을 제거하고, `guestbook/tests/test_app.py`를 `GuestbookTest` 전체 코드로 복구했으며, `.github/workflows/build.yml`을 저장소 루트에 추가했습니다.
-- **결과**: `ruff` 린트 검사와 `python -m unittest discover -s tests -v`가 정상 통과할 수 있는 CI 워크플로 구성을 완성했습니다.
+### 실패담 2: `app.py` 문법 오류 잔존, 테스트 누락 및 GHCR `write_package` 권한 오류
+- **증상**: (1) 12주차 실습 이후 `guestbook/app.py`가 파이썬 문법 오류로 실행되지 않고 `test_app.py`도 `unittest`로 실행할 수 없었습니다. (2) 복구 후 GitHub Actions(`#46254757562`) 실행 시 린트·테스트·빌드는 통과했지만 마지막 푸시 단계에서 `denied: permission_denied: write_package` 오류로 실패했습니다.
+- **확인**: `tail -n 5 guestbook/app.py`로 파일 끝에 남은 `def broken(:`를 확인하고 `test_app.py` 선언부 누락을 확인했으며, Actions 실패 원인은 `gh run view --log-failed`로 패키지 쓰기 권한 거부 로그를 확인했습니다.
+- **원인**: 12주차 실패 실험 커밋을 되돌리지 않은 채 작업을 이어갔고, 6주차에 CLI로 만든 `ghcr.io/jaewonlee02/guestbook` 패키지에 Actions 쓰기 권한이 연결되어 있지 않았습니다.
+- **조치**: `def broken(:` 제거 및 `GuestbookTest` 전체 코드 복구 후, GitHub Packages `guestbook` 설정(`Manage Actions access`)에서 저장소에 `Role: Write`를 추가하고 워크플로를 재실행해 `ghcr.io/jaewonlee02/guestbook:e06edcd` 푸시에 성공했습니다.
+- **배운 점**: 문법 검사(`ruff`)와 단위 테스트(`unittest`)가 왜 빌드 앞에 있어야 하는지 이해했고, 파이프라인 권한(`GITHUB_TOKEN`과 패키지 ACL)까지 함께 연결되어야 CI 게시가 완성된다는 것을 배웠습니다.
 
-### 실패담 3: `secret.yaml` Git 추적 노출 및 Liveness Probe 경로 오타 실험
-- **증상**: (1) Redis 비밀번호(`devops1234`)가 평문 `stringData`로 작성된 `guestbook/k8s/secret.yaml`이 저장소에 그대로 커밋되어 있었습니다. (2) Liveness Probe 경로를 `/devops`로 바꾸는 실험에서는 Pod의 `RESTARTS`가 계속 늘어나며 `CrashLoopBackOff` 상태로 진입했습니다.
-- **확인**: `git ls-files guestbook/k8s/secret.yaml` 명령으로 추적 여부를 확인했고, Probe 실험에서는 `kubectl get pods -w`와 `kubectl describe pod <pod명>` 하단 Events에서 `Liveness probe failed: HTTP probe failed with statuscode: 404` 메시지를 확인했습니다.
-- **원인**: `.gitignore`에 `guestbook/k8s/secret.yaml`을 먼저 추가하지 않은 상태에서 `git add`를 수행했기 때문이며, Probe 실험은 앱에 없는 경로를 지정하면 쿠버네티스가 컨테이너 장애로 판단해 강제 재시작을 반복하기 때문에 발생했습니다.
-- **조치**: `git rm --cached guestbook/k8s/secret.yaml`로 로컬 파일은 남기되 Git 추적에서 제거하고 `.gitignore`에 등록했으며, 예시용 `guestbook/k8s/secret.yaml.example`(`CHANGE_ME`)을 추가했습니다. Probe는 `kubectl apply -f guestbook/k8s/deployment.yaml`로 `/healthz` 선언형 파일 상태로 복구했습니다.
-- **결과**: 비밀번호 파일의 Git 노출을 차단했고, Liveness/Readiness Probe가 모두 정상 동작(`READY 1/1 Running`)하는 상태를 확인했습니다.
+### 실패담 3: `secret.yaml` Git 추적 노출 및 K8s Probe 장애·복구 실험
+- **증상**: (1) Redis 비밀번호(`devops1234`)가 평문 `stringData`로 작성된 `guestbook/k8s/secret.yaml`이 저장소에 커밋되어 있었습니다. (2) minikube에서 `redis`를 0개로 줄이자 `guestbook` Pod가 `0/1 Running`이 되었고, `livenessProbe` 경로를 `/devops`로 패치하자 `RESTARTS`가 `1`로 증가하며 컨테이너가 재시작되었습니다.
+- **확인**: `git ls-files guestbook/k8s/secret.yaml`로 추적 여부를 확인했고, minikube에서는 `kubectl get pods`로 `0/1 Running` 및 `RESTARTS 1 (6s ago)` 상태 변화를 직접 확인했습니다.
+- **원인**: `.gitignore`에 `guestbook/k8s/secret.yaml`을 먼저 등록하지 않고 `git add`를 실행했기 때문이며, Probe 실험은 앱에 없는 `/devops` 경로를 지정해 HTTP `404`가 반환되면서 kubelet이 컨테이너 장애로 판단해 재시작했기 때문입니다.
+- **조치**: `git rm --cached guestbook/k8s/secret.yaml`로 Git 추적에서 빼고 `.gitignore` 등록 및 `secret.yaml.example`(`CHANGE_ME`)을 추가했습니다. 클러스터는 `kubectl scale deployment redis --replicas=1`과 `kubectl apply -f guestbook/k8s/deployment.yaml`로 `/healthz` 선언형 상태로 원복했습니다.
+- **배운 점**: Kubernetes `Secret`의 `base64`는 암호화가 아니므로 `.gitignore`를 파일 생성 전부터 챙겨야 하며, `readinessProbe`(트래픽 차단)와 `livenessProbe`(재시작)의 역할 차이를 장애 실험으로 명확히 구분할 수 있게 되었습니다.
 
 ---
 
@@ -222,9 +222,13 @@ kubectl apply -f guestbook/k8s/deployment.yaml
 
 ---
 
-## 9. 3분 발표 대본 요약 (14주차 발표 대비)
+## 9. 3분 발표 대본 요약 (결과 30초 + 실패·느낀 점 2분 + 마무리 30초)
 
-1. **[도입 - 30초]** 안녕하세요, 202208175 이재원입니다. 6주차부터 만든 Python Flask + Redis 방명록 앱을 Docker, Kubernetes, GitHub Actions, Argo CD까지 연결해 전체 DevOps 파이프라인을 완주하고, 설정을 직접 바꿔보며 겪은 시행착오를 정리했습니다.
-2. **[아키텍처 & 설정 변경 - 1분]** 전체 흐름은 코드 수정 후 PR을 올리면 GitHub Actions가 `ruff` 린트와 `unittest`, 멀티 아키텍처 이미지 빌드를 수행해 GHCR에 커밋 해시 태그로 푸시하고, `deployment.yaml`의 태그가 바뀌면 Argo CD가 클러스터에 자동 동기화하는 구조입니다. 수업 기본값 그대로 두지 않고 `ConfigMap`으로 제목(`이재원(202208175)의 DevOps 방명록`)과 파란색 테마(`#2563eb`)를 바꿨고, `replicas`를 3개, `NodePort`를 30090으로 변경했으며 `index.html`에 배지를 추가해 코드 변경부터 빌드·배포까지 직접 확인했습니다.
-3. **[실패담 공유 - 1분]** 가장 크게 배운 실패담은 두 가지입니다. 첫째, 2주차에 `hi` 브랜치에서 저장소를 만들어 `hi`와 `main` 브랜치가 갈라졌고 PR들이 전부 미머지 상태가 되었는데, 두 브랜치를 `main`으로 통합하고 `guestbook/`을 통째로 지우는 위험한 PR을 걸러내며 Git 히스토리 관리의 중요성을 체감했습니다. 둘째, `app.py`의 `def broken(:` 문법 오류 잔존과 `secret.yaml` 커밋 노출 문제를 `git rm --cached`와 테스트 복구로 해결했고, Liveness Probe 경로를 `/devops`로 틀리게 패치해 `RESTARTS`가 증가하는 과정을 `describe` Events로 직접 확인했습니다.
-4. **[마무리 - 30초]** 명령어를 외우는 것보다 "왜 이 도구가 필요한가"를 설정 변경과 장애 실험을 통해 가장 많이 배웠습니다. 다시 시작한다면 브랜치 보호와 `.gitignore`부터 먼저 세팅하겠습니다. 감사합니다.
+1. **[결과 보여주기 - 30초]** 안녕하세요, 202208175 이재원입니다. 6주차 Flask + Redis 방명록 앱을 Docker, Kubernetes, GitHub Actions, Argo CD 구조로 완성했습니다. 기본값 그대로 쓰지 않고 `ConfigMap`으로 제목(`이재원(202208175)의 DevOps 방명록`)과 파란 테마(`#2563eb`), `replicas: 3`, `NodePort: 30090`, `Project CI/CD` 배지를 적용해 minikube에서 실제 동작과 3개 Pod 분산까지 확인했습니다.
+2. **[실패 극복 경험 - 1분 30초]** 가장 크게 배운 실패 경험은 세 가지입니다. 첫째, 2주차에 `hi` 브랜치에서 저장소를 만들어 `hi`와 `main`이 갈라지고 PR들이 미머지 상태가 되었는데, `git branch -a`와 PR diff 확인으로 위험한 삭제 PR(`ops/revert-scale`)을 걸러내며 `main`으로 통합했습니다. 둘째, `app.py`의 `def broken(:` 문법 오류 잔존과 GHCR `write_package` 권한 오류(`#46254757562`)를 `Manage Actions access`에서 `Write` 권한을 연결해 `:e06edcd` 이미지 푸시까지 해결했습니다. 셋째, `secret.yaml` 노출을 `git rm --cached`와 `.gitignore`로 차단했고, minikube에서 `redis` 0개(`0/1 Running`)와 `livenessProbe` `/devops` 오타 패치(`RESTARTS 1`) 실험을 거쳐 `apply` 복구까지 직접 확인했습니다.
+3. **[느낀 점 & 마무리 - 1분]** 명령어를 외우는 것보다 "왜 설정을 이미지에서 분리하는지, 왜 PR과 자동 검사가 필요한지"를 장애와 복구를 통해 배웠습니다. 다시 시작한다면 첫날 기본 브랜치·`.gitignore`·브랜치 보호부터 먼저 설정하겠습니다. 감사합니다.
+
+---
+
+## 10. 발표 자료
+- 발표 슬라이드: [202208175_이재원_DevOps_프로젝트_발표.pptx](202208175_이재원_DevOps_프로젝트_발표.pptx)
